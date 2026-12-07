@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}{{ r.name }}{% endblock %}
+{% macro star_icons(n) %}{% for i in range(5) %}<span class="{{ 'star' if i < n else 'star off' }}">★</span>{% endfor %}{% endmacro %}
+
+{% block content %}
+<a class="back" href="{{ url_for('index') }}">← All restaurants</a>
+<section class="detail-head">
+  <div>
+    <h1>{{ r.name }}</h1>
+    <p class="muted">{{ r.address }}</p>
+    <p class="muted small">Last refreshed {{ r.last_refreshed or "never" }} UTC</p>
+  </div>
+  <div class="actions">
+    <form method="post" action="{{ url_for('refresh', place_id=r.place_id) }}" data-loading="Refreshing…">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn-primary" type="submit">Refresh data</button>
+    </form>
+    <a class="btn btn-outline" href="{{ url_for('export_csv', place_id=r.place_id) }}">Export CSV</a>
+    <form method="post" action="{{ url_for('delete', place_id=r.place_id) }}" data-confirm="Remove this restaurant and its saved history?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn-danger" type="submit">Remove</button>
+    </form>
+  </div>
+</section>
+
+<section class="stat-grid">
+  <div class="stat"><span class="stat-label">Average rating</span><span class="stat-value">{{ latest.rating if latest and latest.rating else "–" }}</span></div>
+  <div class="stat"><span class="stat-label">Total reviews on Google</span><span class="stat-value">{{ "{:,}".format(latest.review_count or 0) if latest else "–" }}</span></div>
+  <div class="stat trend trend-{{ trend.status }}"><span class="stat-label">Recent trend</span><span class="stat-value">{{ trend.label }}</span></div>
+</section>
+<p class="trend-note trend-{{ trend.status }}">{{ trend.message }}</p>
+
+<section class="two-col">
+  <div class="panel">
+    <h2>Reviews by star rating</h2>
+    <p class="muted small">Based on the {{ stored_count }} review(s) saved so far. Google shares up to 5 per refresh, so this grows each time you refresh.</p>
+    {% for s in stars %}
+    <div class="bar-row">
+      <span class="bar-label">{{ s.stars }} ★</span>
+      <div class="bar"><div class="bar-fill" style="width: {{ s.pct }}%"></div></div>
+      <span class="bar-count">{{ s.count }}</span>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="panel">
+    <h2>Sample reviews</h2>
+    {% if positive %}
+    <blockquote class="quote quote-pos">
+      <div>{{ star_icons(positive.rating) }}</div>
+      <p>{{ positive.text or "(No written comment)" }}</p>
+      <footer>{{ positive.author }} · {{ positive.publish_time[:10] }}</footer>
+    </blockquote>
+    {% else %}<p class="empty">No positive review saved yet.</p>{% endif %}
+    {% if negative %}
+    <blockquote class="quote quote-neg">
+      <div>{{ star_icons(negative.rating) }}</div>
+      <p>{{ negative.text or "(No written comment)" }}</p>
+      <footer>{{ negative.author }} · {{ negative.publish_time[:10] }}</footer>
+    </blockquote>
+    {% else %}<p class="empty">No negative review saved yet.</p>{% endif %}
+  </div>
+</section>
+
+<section class="two-col">
+  <div class="panel">
+    <h2>Monthly rating change (overall)</h2>
+    {% if monthly_snapshots|length %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Month</th><th>Rating</th><th>Change</th><th>New reviews</th></tr></thead>
+      <tbody>
+      {% for m in monthly_snapshots|reverse %}
+        <tr>
+          <td>{{ m.month }}</td><td>{{ m.rating }}</td>
+          <td>{% if m.rating_change is none %}–{% else %}<span class="{{ 'up' if m.rating_change > 0 else ('down' if m.rating_change < 0 else '') }}">{{ "%+.2f"|format(m.rating_change) }}</span>{% endif %}</td>
+          <td>{{ "–" if m.count_change is none else "+%d"|format(m.count_change) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}<p class="empty">Refresh in future months to see changes.</p>{% endif %}
+  </div>
+
+  <div class="panel">
+    <h2>Monthly rating change (saved reviews)</h2>
+    {% if monthly_reviews|length %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Month</th><th>Avg stars</th><th>Change</th><th>Reviews</th></tr></thead>
+      <tbody>
+      {% for m in monthly_reviews|reverse %}
+        <tr>
+          <td>{{ m.month }}</td><td>{{ m.avg }}</td>
+          <td>{% if m.change is none %}–{% else %}<span class="{{ 'up' if m.change > 0 else ('down' if m.change < 0 else '') }}">{{ "%+.2f"|format(m.change) }}</span>{% endif %}</td>
+          <td>{{ m.count }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}<p class="empty">No reviews saved yet.</p>{% endif %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>Know how your restaurant is really doing.</h1>
+  <p>Search any restaurant, track its Google ratings over time, and get an early warning when reviews start to slide.</p>
+  <form id="search-form" class="search-form" method="post" action="{{ url_for('search') }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="query" class="sr-only">Restaurant name</label>
+    <input id="query" name="query" type="text" placeholder="e.g. Waffle House Atlanta GA" value="{{ query }}" maxlength="100" autocomplete="off">
+    <button type="submit" class="btn btn-primary">Search</button>
+  </form>
+  <p id="search-error" class="field-error" hidden></p>
+</section>
+
+{% if results %}
+<section>
+  <h2>Search results</h2>
+  <div class="card-list">
+    {% for p in results %}
+    <article class="card">
+      <div>
+        <h3>{{ p.name }}</h3>
+        <p class="muted">{{ p.address }}</p>
+        <p>{% if p.rating %}<span class="star">★</span> {{ p.rating }} · {{ "{:,}".format(p.review_count) }} reviews{% else %}No rating yet{% endif %}</p>
+      </div>
+      <form method="post" action="{{ url_for('track') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="place_id" value="{{ p.place_id }}">
+        <button class="btn btn-primary" type="submit">Track</button>
+      </form>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section>
+  <h2>Tracked restaurants</h2>
+  {% if tracked %}
+  <div class="card-list">
+    {% for t in tracked %}
+    <a class="card card-link" href="{{ url_for('detail', place_id=t.place_id) }}">
+      <div>
+        <h3>{{ t.name }}</h3>
+        <p class="muted">{{ t.address }}</p>
+      </div>
+      <div class="score">
+        <strong>{{ t.rating if t.rating else "–" }}</strong>
+        <span class="muted">{{ "{:,}".format(t.review_count or 0) }} reviews</span>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="empty">Nothing tracked yet. Search for a restaurant above to get started.</p>
+  {% endif %}
+</section>
+{% endblock %}
